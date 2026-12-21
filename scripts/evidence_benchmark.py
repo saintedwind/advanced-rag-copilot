@@ -10,6 +10,11 @@ from src.rag.ingestion import load_and_split
 from src.rag.pipeline import RAGPipeline
 from src.rag.vectorstore import HybridRetriever
 
+if __package__:
+    from .scoring import passes_case
+else:
+    from scoring import passes_case
+
 ROOT = Path(__file__).resolve().parents[1]
 CHALLENGE_CASES = [
     ("How often are dependency scans run?", "security.md", "every merge request"),
@@ -90,15 +95,7 @@ def main(label="current"):
                 text = raw.decode().replace("\r\n", "\n").replace("\r", "\n")
                 assert hashlib.sha256(raw).hexdigest() == c["source_sha256"]
                 assert text[c["start_char"] : c["end_char"]] == c["snippet"]
-            passed = (
-                result["status"] == "insufficient_evidence"
-                if source is None
-                else (
-                    result["status"] == "evidence_found"
-                    and source in [c["source"] for c in result["citations"]]
-                    and phrase.lower() in result["answer"].lower()
-                )
-            )
+            passed = passes_case(result, source, phrase)
             rows.append(
                 {
                     "question": question,
