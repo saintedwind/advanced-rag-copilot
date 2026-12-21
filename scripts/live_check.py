@@ -10,6 +10,11 @@ import sys
 from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
 
+if __package__:
+    from .scoring import passes_case
+else:
+    from scoring import passes_case
+
 ROOT = Path(__file__).resolve().parents[1]
 OPENER = build_opener(ProxyHandler({}))
 CASES = [
@@ -114,22 +119,13 @@ def main():
                         "use_agentic_flow": True,
                     },
                 )
-                sources = [c["source"] for c in r["citations"]]
                 for citation in r["citations"]:
                     stored = request("/evidence/" + citation["chunk_id"])
                     assert stored["text"] == citation["snippet"]
                     assert (
                         stored["metadata"]["source_sha256"] == citation["source_sha256"]
                     )
-                passed = (
-                    (r["status"] == "insufficient_evidence")
-                    if source is None
-                    else (
-                        r["status"] == "evidence_found"
-                        and source in sources
-                        and phrase.lower() in r["answer"].lower()
-                    )
-                )
+                passed = passes_case(r, source, phrase)
                 rows.append(
                     {
                         "question": q,
